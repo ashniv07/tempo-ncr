@@ -1,0 +1,41 @@
+R&D:
+  - value: RD-001
+    label: Feature Development
+  - value: RD-002
+    label: Bug Fix
+  - value: RD-003
+    label: Code Review
+  - value: RD-004
+    label: Research & Prototyping
+  - value: RD-005
+    label: Technical Debt
+
+SWM:
+  - value: SWM-001
+    label: Preventive Maintenance
+  - value: SWM-002
+    label: Patch / Hotfix Release
+  - value: SWM-003
+    label: Infrastructure Upgrade
+  - value: SWM-004
+    label: Monitoring & Alerts
+
+PS:
+  - value: PS-001
+    label: Client Onboarding
+  - value: PS-002
+    label: Consulting Session
+  - value: PS-003
+    label: Training Delivery
+  - value: PS-004
+    label: Requirements Gathering
+  - value: PS-005
+    label: Go-Live Support
+
+Admin:
+  - value: ADM-001
+    label: Internal Meetings
+  - value: ADM-002
+    label: HR / Compliance
+  - value: ADM-003
+    label: Travel

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tempo – Log Work</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f5f7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.12);
+      padding: 2rem;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #172b4d;
+      margin-bottom: 1.5rem;
+    }
+
+    .field { margin-bottom: 1.25rem; }
+
+    label {
+      display: block;
+      font-size: .8125rem;
+      font-weight: 600;
+      color: #6b778c;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      margin-bottom: .375rem;
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      padding: .5rem .75rem;
+      border: 2px solid #dfe1e6;
+      border-radius: 4px;
+      font-size: .9375rem;
+      color: #172b4d;
+      appearance: none;
+      background: #fafbfc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236b778c'/%3E%3C/svg%3E") no-repeat right .75rem center;
+      transition: border-color .15s;
+    }
+
+    input[type="number"] { background-image: none; }
+
+    select:focus, input:focus {
+      outline: none;
+      border-color: #4c9aff;
+    }
+
+    select:disabled {
+      background-color: #f4f5f7;
+      color: #a5adba;
+      cursor: not-allowed;
+    }
+
+    .hint {
+      font-size: .75rem;
+      color: #a5adba;
+      margin-top: .3rem;
+    }
+
+    .status {
+      font-size: .8125rem;
+      padding: .5rem .75rem;
+      border-radius: 4px;
+      margin-bottom: 1rem;
+      display: none;
+    }
+    .status.success { background: #e3fcef; color: #006644; display: block; }
+    .status.error   { background: #ffebe6; color: #bf2600; display: block; }
+
+    button {
+      width: 100%;
+      padding: .625rem 1rem;
+      background: #0052cc;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      font-size: .9375rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    button:hover  { background: #0065ff; }
+    button:active { background: #003d99; }
+    button:disabled { background: #a5adba; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <h1>Log Work — Tempo Timesheets</h1>
+
+  <div id="status" class="status"></div>
+
+  <div class="field">
+    <label for="account">Account</label>
+    <select id="account">
+      <option value="">Loading accounts…</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label for="task">Task</label>
+    <select id="task" disabled>
+      <option value="">— select an account first —</option>
+    </select>
+    <p class="hint" id="taskHint"></p>
+  </div>
+
+  <div class="field">
+    <label for="hours">Time Spent (hours)</label>
+    <input type="number" id="hours" min="0.25" max="24" step="0.25" placeholder="e.g. 2.5" />
+  </div>
+
+  <button id="submitBtn" disabled>Save Worklog</button>
+</div>
+
+<script>
+  const accountEl  = document.getElementById("account");
+  const taskEl     = document.getElementById("task");
+  const taskHint   = document.getElementById("taskHint");
+  const hoursEl    = document.getElementById("hours");
+  const submitBtn  = document.getElementById("submitBtn");
+  const statusEl   = document.getElementById("status");
+
+  function showStatus(msg, type) {
+    statusEl.textContent = msg;
+    statusEl.className = `status ${type}`;
+  }
+
+  // 1. Load accounts on page load
+  async function loadAccounts() {
+    const res  = await fetch("/api/accounts");
+    const data = await res.json();
+
+    accountEl.innerHTML = '<option value="">— choose account —</option>';
+    data.accounts.forEach(({ value, label }) => {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = label;
+      accountEl.appendChild(opt);
+    });
+  }
+
+  // 2. Load tasks whenever account changes
+  accountEl.addEventListener("change", async () => {
+    const account = accountEl.value;
+    taskEl.innerHTML = '<option value="">Loading…</option>';
+    taskEl.disabled = true;
+    submitBtn.disabled = true;
+    taskHint.textContent = "";
+    statusEl.className = "status";
+
+    if (!account) {
+      taskEl.innerHTML = '<option value="">— select an account first —</option>';
+      return;
+    }
+
+    const res  = await fetch(`/api/tasks?account=${encodeURIComponent(account)}`);
+    const data = await res.json();
+
+    taskEl.innerHTML = '<option value="">— choose task —</option>';
+    data.tasks.forEach(({ value, label }) => {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = label;
+      taskEl.appendChild(opt);
+    });
+
+    taskEl.disabled = false;
+    taskHint.textContent = `${data.tasks.length} task(s) available for "${account}"`;
+  });
+
+  taskEl.addEventListener("change", () => {
+    submitBtn.disabled = !(taskEl.value && accountEl.value);
+  });
+
+  // 3. Validate server-side before saving
+  submitBtn.addEventListener("click", async () => {
+    const account = accountEl.value;
+    const task    = taskEl.value;
+    const hours   = parseFloat(hoursEl.value);
+
+    if (!hours || hours <= 0) {
+      showStatus("Please enter a valid number of hours.", "error");
+      return;
+    }
+
+    const res  = await fetch(
+      `/api/validate?account=${encodeURIComponent(account)}&task=${encodeURIComponent(task)}`
+    );
+    const data = await res.json();
+
+    if (!res.ok || !data.valid) {
+      showStatus(data.error || "Invalid account/task combination.", "error");
+      return;
+    }
+
+    showStatus(
+      `Worklog saved: ${hours}h on "${taskEl.options[taskEl.selectedIndex].text}" (${account})`,
+      "success"
+    );
+  });
+
+  loadAccounts();
+</script>
+</body>
+</html>
